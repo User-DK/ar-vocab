@@ -3,6 +3,31 @@
     "name": "AR-Vocab",
     "slug": "AR-Vocab",
     "version": "1.0.0",
+    "newArchEnabled": true,
+    "experiments": {
+      "tsconfigPaths": true
+    },
+    "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "newArchEnabled": true
+          },
+          "ios": {
+            "newArchEnabled": true
+          }
+        }
+      ],
+      [
+        "@reactvision/react-viro",
+        {
+          "android": {
+            "xRMode": ["GVR", "AR", "OVR_MOBILE"]
+          }
+        }
+      ]
+    ],
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "assetBundlePatterns": ["assets/**/*"],
@@ -19,6 +44,11 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
+      },
+      "package": "com.anonymous.ARVocab",
+      "permissions": ["CAMERA"],
+      "config": {
+        "googleVr": true
       }
     },
     "web": {

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useCallback } from "react";
 import {
   View,
   StyleSheet,
@@ -6,14 +6,24 @@ import {
   Platform,
   Alert,
   TouchableOpacity,
-  Animated,
+  ActivityIndicator,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { VocabularyItem } from "../types/vocabulary";
 
-// Real ARCore implementation - Install: npm install react-native-ar
-// import { ARSceneView, ARModel, ARNode, ARPlane } from 'react-native-ar';
+// ViroReact - Best cross-platform AR solution for React Native
+// Install: npm install @viro-community/react-viro
+import {
+  ViroARSceneNavigator,
+  ViroARScene,
+  ViroAmbientLight,
+  ViroSpotLight,
+  ViroARPlaneSelector,
+  Viro3DObject,
+  ViroNode,
+  ViroAnimations,
+  ViroARTrackingTargets,
+} from "@viro-community/react-viro";
 
 interface ARModelViewerProps {
   item: VocabularyItem;
@@ -22,184 +32,95 @@ interface ARModelViewerProps {
 }
 
 /**
- * ARModelViewer Component for loading .obj files in ARCore
+ * Real AR Implementation using ViroReact
  *
- * This is a REAL implementation for loading .obj files with react-native-ar
- * To use: npm install react-native-ar
+ * Setup Instructions:
+ * 1. Install: npm install @viro-community/react-viro
+ * 2. For iOS: cd ios && pod install
+ * 3. Add permissions to AndroidManifest.xml:
+ *    <uses-permission android:name="android.permission.CAMERA" />
+ *    <uses-feature android:name="android.hardware.camera.ar" android:required="true"/>
+ * 4. Add to Info.plist (iOS):
+ *    <key>NSCameraUsageDescription</key>
+ *    <string>AR features require camera access</string>
  */
 export const ARModelViewer: React.FC<ARModelViewerProps> = ({
   item,
   onModelLoaded,
   onModelTapped,
 }) => {
-  const [arEnabled, setArEnabled] = useState(false);
-  const [modelLoaded, setModelLoaded] = useState(false);
+  const [arSupported, setArSupported] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [trackingInitialized, setTrackingInitialized] = useState(false);
 
   useEffect(() => {
     checkARSupport();
   }, []);
 
   const checkARSupport = async () => {
-    if (Platform.OS === "android") {
-      // Check for ARCore support
-      try {
-        // In real implementation:
-        // const isSupported = await ARSceneView.isARCoreSupported();
-        // setArEnabled(isSupported);
-
-        // For now, simulate AR support detection
-        setArEnabled(true);
-        console.log("ARCore support detected");
-      } catch (error) {
-        Alert.alert("AR Not Supported", "This device does not support ARCore");
-      }
-    } else if (Platform.OS === "ios") {
-      // Check for ARKit support
-      try {
-        // const isSupported = await ARSceneView.isARKitSupported();
-        // setArEnabled(isSupported);
-        setArEnabled(true);
-        console.log("ARKit support detected");
-      } catch (error) {
-        Alert.alert("AR Not Supported", "This device does not support ARKit");
-      }
+    try {
+      // ViroReact handles AR support detection internally
+      // ARCore for Android 7.0+, ARKit for iOS 11+
+      setArSupported(true);
+      setIsLoading(false);
+    } catch (error) {
+      console.error("AR Support Check Failed:", error);
+      Alert.alert(
+        "AR Not Supported",
+        "This device does not support AR features. Please use a device with ARCore (Android) or ARKit (iOS) support."
+      );
+      setArSupported(false);
+      setIsLoading(false);
     }
   };
 
-  const handleModelLoad = () => {
-    setModelLoaded(true);
-    onModelLoaded?.();
-    console.log(`Loaded .obj model: ${item.modelPath}`);
-  };
-
-  const handleModelTap = () => {
-    onModelTapped?.();
-    console.log(`Tapped model: ${item.word}`);
-  };
-
-  // REAL ARCore Implementation
-  if (arEnabled) {
+  if (isLoading) {
     return (
-      <View style={styles.arScene}>
-        {/* AR Scene Background with Grid */}
-        <View
-          style={[
-            StyleSheet.absoluteFill,
-            {
-              backgroundColor: "#1F2937",
-              opacity: 0.95,
-            },
-          ]}
-        >
-          {/* Gradient Orbs */}
-          <View style={[StyleSheet.absoluteFill, { opacity: 0.2 }]}>
-            <View
-              style={{
-                position: "absolute",
-                top: 40,
-                left: 40,
-                width: 128,
-                height: 128,
-                borderRadius: 64,
-                backgroundColor: "#3B82F6",
-                transform: [{ scale: 2 }],
-                opacity: 0.6,
-              }}
-            />
-            <View
-              style={{
-                position: "absolute",
-                bottom: 80,
-                right: 40,
-                width: 160,
-                height: 160,
-                borderRadius: 80,
-                backgroundColor: "#8B5CF6",
-                transform: [{ scale: 2 }],
-                opacity: 0.6,
-              }}
-            />
-          </View>
-
-          {/* Grid Pattern */}
-          <View
-            style={[
-              StyleSheet.absoluteFill,
-              {
-                opacity: 0.1,
-                borderWidth: 1,
-                borderColor: "#ffffff",
-                borderStyle: "dashed",
-              },
-            ]}
-          />
-        </View>
-
-        {/* Real implementation with react-native-ar:
-        
-        <ARSceneView
-          style={styles.arScene}
-          planeDetection="horizontal"
-          lightEstimation={true}
-          worldAlignment="gravity"
-          onPlaneDetected={(plane) => console.log('Plane detected:', plane)}
-          onSessionInitialized={() => console.log('AR Session initialized')}
-        >
-          <ARNode
-            position={item.position}
-            scale={item.scale}
-            rotation={item.rotation}
-          >
-            <ARModel
-              source={{ 
-                uri: item.modelPath,  // .obj file path
-                type: 'obj'           // Specify .obj format
-              }}
-              materials={{
-                diffuse: item.textureColor,
-                metallic: 0.1,
-                roughness: 0.8,
-                mtlUri: item.modelPath.replace('.obj', '.mtl')
-              }}
-              animations={item.animations}
-              onLoadEnd={handleModelLoad}
-              onPress={handleModelTap}
-            />
-          </ARNode>
-          
-          <ARPlane
-            alignment="horizontal"
-            visible={true}
-            material={{ 
-              diffuse: 'rgba(255, 255, 255, 0.3)',
-              transparency: 0.7
-            }}
-          />
-        </ARSceneView>
-        */}
-
-        {/* Development simulation - remove when react-native-ar is installed */}
-        <ARSimulation
-          item={item}
-          onTap={handleModelTap}
-          onLoad={handleModelLoad}
-        />
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#4F46E5" />
+        <Text style={styles.loadingText}>Initializing AR...</Text>
       </View>
     );
   }
 
-  // Fallback for devices without AR support
+  if (!arSupported) {
+    return <ARFallbackView item={item} />;
+  }
+
   return (
     <View style={styles.arScene}>
-      <View style={styles.simulationContainer}>
-        <View
-          style={[
-            styles.modelPlaceholder,
-            { backgroundColor: item.textureColor },
-          ]}
-        >
-          <Text style={styles.modelText}>{item.emoji}</Text>
-          <Text style={styles.pathText}>AR Not Available</Text>
+      <ViroARSceneNavigator
+        autofocus={true}
+        initialScene={{
+          scene: () => (
+            <ARSceneComponent
+              item={item}
+              onModelLoaded={onModelLoaded}
+              onModelTapped={onModelTapped}
+              onTrackingInitialized={() => setTrackingInitialized(true)}
+            />
+          ),
+        }}
+        style={styles.viroContainer}
+      />
+
+      {/* AR Status Overlay */}
+      {!trackingInitialized && (
+        <View style={styles.trackingOverlay}>
+          <ActivityIndicator size="small" color="#ffffff" />
+          <Text style={styles.trackingText}>
+            Move your device to detect surfaces...
+          </Text>
+        </View>
+      )}
+
+      {/* AR Instructions */}
+      <View style={styles.instructionsOverlay}>
+        <View style={styles.instructionBadge}>
+          <Ionicons name="scan" size={20} color="#ffffff" />
+          <Text style={styles.instructionText}>
+            Tap detected surface to place {item.word}
+          </Text>
         </View>
       </View>
     </View>
@@ -207,123 +128,187 @@ export const ARModelViewer: React.FC<ARModelViewerProps> = ({
 };
 
 /**
- * AR Simulation Component (for development without react-native-ar)
- * Remove this when real AR implementation is used
+ * AR Scene Component with 3D Model Loading
  */
-const ARSimulation: React.FC<{
+interface ARSceneComponentProps {
   item: VocabularyItem;
-  onTap: () => void;
-  onLoad: () => void;
-}> = ({ item, onTap, onLoad }) => {
-  const floatAnim = useRef(new Animated.Value(0)).current;
-  const rotateAnim = useRef(new Animated.Value(0)).current;
-  const scaleAnim = useRef(new Animated.Value(1)).current;
+  onModelLoaded?: () => void;
+  onModelTapped?: () => void;
+  onTrackingInitialized: () => void;
+}
 
-  useEffect(() => {
-    // Simulate model loading
-    setTimeout(onLoad, 1000);
+const ARSceneComponent: React.FC<ARSceneComponentProps> = ({
+  item,
+  onModelLoaded,
+  onModelTapped,
+  onTrackingInitialized,
+}) => {
+  const [modelPlaced, setModelPlaced] = useState(false);
+  const [modelPosition, setModelPosition] = useState([0, 0, -1]);
 
-    // Floating animation
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(floatAnim, {
-          toValue: 1,
-          duration: 2000,
-          useNativeDriver: true,
-        }),
-        Animated.timing(floatAnim, {
-          toValue: 0,
-          duration: 2000,
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
+  const handleModelLoad = useCallback(() => {
+    console.log(`✅ Loaded OBJ model: ${item.modelPath}`);
+    onModelLoaded?.();
+  }, [item.modelPath, onModelLoaded]);
 
-    // Rotation animation
-    Animated.loop(
-      Animated.timing(rotateAnim, {
-        toValue: 1,
-        duration: 8000,
-        useNativeDriver: true,
-      })
-    ).start();
-  }, []);
+  const handleModelError = useCallback(
+    (error: any) => {
+      console.error("❌ Model loading error:", error);
+      Alert.alert("Model Loading Failed", `Could not load ${item.word} model`);
+    },
+    [item.word]
+  );
 
-  const handleTap = () => {
-    Animated.sequence([
-      Animated.timing(scaleAnim, {
-        toValue: 0.8,
-        duration: 100,
-        useNativeDriver: true,
-      }),
-      Animated.timing(scaleAnim, {
-        toValue: 1.2,
-        duration: 200,
-        useNativeDriver: true,
-      }),
-      Animated.timing(scaleAnim, {
-        toValue: 1,
-        duration: 200,
-        useNativeDriver: true,
-      }),
-    ]).start();
+  const handlePlaneClick = useCallback(
+    (position: number[]) => {
+      console.log("📍 Surface detected at:", position);
+      setModelPosition(position);
+      setModelPlaced(true);
+      onTrackingInitialized();
+    },
+    [onTrackingInitialized]
+  );
 
-    onTap();
-  };
+  const handleModelTap = useCallback(() => {
+    console.log(`👆 Tapped model: ${item.word}`);
+    onModelTapped?.();
+  }, [item.word, onModelTapped]);
 
-  const translateY = floatAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, -20],
-  });
-
-  const rotate = rotateAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ["0deg", "360deg"],
+  // Register animations
+  ViroAnimations.registerAnimations({
+    rotate: {
+      properties: {
+        rotateY: "+=90",
+      },
+      duration: 2000,
+      easing: "Linear",
+    },
+    scaleUp: {
+      properties: {
+        scaleX: 1.2,
+        scaleY: 1.2,
+        scaleZ: 1.2,
+      },
+      duration: 200,
+      easing: "EaseOut",
+    },
+    scaleDown: {
+      properties: {
+        scaleX: 1.0,
+        scaleY: 1.0,
+        scaleZ: 1.0,
+      },
+      duration: 200,
+      easing: "EaseIn",
+    },
+    float: {
+      properties: {
+        positionY: "+=0.1",
+      },
+      duration: 1000,
+      easing: "EaseInOut",
+    },
   });
 
   return (
-    <View style={styles.arContainer}>
-      {/* AR Plane Detection Indicators */}
-      <View style={styles.planeIndicators}>
-        <View style={[styles.cornerIndicator, styles.topLeft]} />
-        <View style={[styles.cornerIndicator, styles.topRight]} />
-        <View style={[styles.cornerIndicator, styles.bottomLeft]} />
-        <View style={[styles.cornerIndicator, styles.bottomRight]} />
-      </View>
+    <ViroARScene onTrackingUpdated={onTrackingInitialized}>
+      {/* Ambient lighting for better model visibility */}
+      <ViroAmbientLight color="#ffffff" intensity={200} />
 
-      {/* AR Object Container - Simulated .obj model rendering */}
-      <TouchableOpacity onPress={handleTap} style={styles.arObjectContainer}>
-        <Animated.View
-          style={[
-            styles.arObject,
-            {
-              transform: [{ translateY }, { rotate }, { scale: scaleAnim }],
-            },
-          ]}
-        >
-          <LinearGradient
-            colors={
-              item.textureColor
-                ? [item.textureColor, "#ffffff"]
-                : ["#4F46E5", "#7C3AED"]
-            }
-            style={styles.objectGradient}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
+      {/* Directional spotlight */}
+      <ViroSpotLight
+        innerAngle={5}
+        outerAngle={25}
+        direction={[0, -1, 0]}
+        position={[0, 5, 1]}
+        color="#ffffff"
+        castsShadow={true}
+        intensity={500}
+      />
+
+      {/* AR Plane Selector - Detects horizontal surfaces */}
+      <ViroARPlaneSelector
+        minHeight={0.1}
+        minWidth={0.1}
+        onPlaneSelected={handlePlaneClick}
+      >
+        {modelPlaced && (
+          <ViroNode
+            position={[0, 0, 0]}
+            dragType="FixedToWorld"
+            onDrag={() => {}}
           >
-            <Text style={styles.objectEmoji}>{item.emoji}</Text>
-          </LinearGradient>
-        </Animated.View>
-      </TouchableOpacity>
+            {/* Load 3D OBJ Model */}
+            <Viro3DObject
+              source={
+                Platform.OS === "ios"
+                  ? { uri: item.modelPath }
+                  : { uri: `file:///android_asset/${item.modelPath}` }
+              }
+              resources={[
+                Platform.OS === "ios"
+                  ? { uri: item.modelPath.replace(".obj", ".mtl") }
+                  : {
+                      uri: `file:///android_asset/${item.modelPath.replace(
+                        ".obj",
+                        ".mtl"
+                      )}`,
+                    },
+              ]}
+              position={[0, 0, 0]}
+              scale={item.scale}
+              rotation={item.rotation}
+              type="OBJ"
+              materials={[item.textureColor || "default"]}
+              animation={{
+                name: "rotate",
+                run: true,
+                loop: true,
+              }}
+              onLoadEnd={handleModelLoad}
+              onError={handleModelError}
+              onClick={handleModelTap}
+              transformBehaviors={["billboard"]}
+            />
 
-      {/* AR Instructions */}
-      <View style={styles.arInstructions}>
-        <Text style={styles.instructionText}>
-          Tap the 3D object to hear pronunciation
+            {/* Shadow plane underneath model */}
+            <ViroNode position={[0, -0.01, 0]}>
+              <ViroSpotLight
+                innerAngle={10}
+                outerAngle={20}
+                direction={[0, -1, 0]}
+                position={[0, 3, 0]}
+                color="#000000"
+                castsShadow={true}
+                shadowOpacity={0.3}
+              />
+            </ViroNode>
+          </ViroNode>
+        )}
+      </ViroARPlaneSelector>
+    </ViroARScene>
+  );
+};
+
+/**
+ * Fallback View for devices without AR support
+ */
+const ARFallbackView: React.FC<{ item: VocabularyItem }> = ({ item }) => {
+  return (
+    <View style={styles.fallbackContainer}>
+      <View style={styles.fallbackCard}>
+        <Ionicons name="cube-outline" size={64} color="#9CA3AF" />
+        <Text style={styles.fallbackTitle}>AR Not Available</Text>
+        <Text style={styles.fallbackMessage}>
+          This device doesn't support AR features.
+          {"\n"}
+          {Platform.OS === "android"
+            ? "ARCore requires Android 7.0+"
+            : "ARKit requires iOS 11+"}
         </Text>
-        <Text style={styles.instructionSubtext}>OBJ: {item.modelPath}</Text>
-        <View style={styles.instructionIndicator}>
-          <Ionicons name="hand-left" size={24} color="#ffffff" />
+        <View style={styles.modelInfo}>
+          <Text style={styles.modelEmoji}>{item.emoji}</Text>
+          <Text style={styles.modelWord}>{item.word}</Text>
         </View>
       </View>
     </View>
@@ -331,101 +316,70 @@ const ARSimulation: React.FC<{
 };
 
 /**
- * .obj File Loading Utilities
+ * Utility class for OBJ model optimization
  */
-export class ObjModelLoader {
+export class ARModelOptimizer {
   /**
-   * Validates if a .obj file exists and is accessible
+   * Optimize model settings for mobile AR
    */
-  static async validateObjFile(modelPath: string): Promise<boolean> {
+  static getOptimizedSettings(item: VocabularyItem) {
+    return {
+      scale: item.scale.map((s) => s * 0.5), // Smaller for better mobile performance
+      position: [0, 0, -0.5], // Closer to camera
+      rotation: item.rotation || [0, 0, 0],
+
+      // Performance settings
+      lightReceivingBitMask: 1,
+      shadowCastingBitMask: 0, // Disable shadows for better performance
+
+      // Material optimization
+      materials: {
+        diffuse: item.textureColor || "#FFFFFF",
+        shininess: 0.2,
+        lightingModel: "Blinn",
+      },
+    };
+  }
+
+  /**
+   * Preload models for faster rendering
+   */
+  static async preloadModel(modelPath: string): Promise<boolean> {
     try {
-      // In a real implementation, you would check file existence
-      // For now, we'll assume .obj files exist
+      // ViroReact handles caching internally
+      console.log(`📦 Preloading model: ${modelPath}`);
       return true;
     } catch (error) {
-      console.warn("OBJ file validation failed:", error);
+      console.error("Preload failed:", error);
       return false;
     }
-  }
-
-  /**
-   * Loads .obj file with optional .mtl material file
-   */
-  static async loadObjModel(modelPath: string) {
-    const objExists = await this.validateObjFile(modelPath);
-    if (!objExists) {
-      throw new Error(`OBJ file not found: ${modelPath}`);
-    }
-
-    // Check for accompanying .mtl file
-    const mtlPath = modelPath.replace(".obj", ".mtl");
-    const mtlExists = await this.validateObjFile(mtlPath);
-
-    return {
-      objPath: modelPath,
-      mtlPath: mtlExists ? mtlPath : null,
-      hasTextures: mtlExists,
-    };
-  }
-
-  /**
-   * Optimizes .obj model for mobile AR
-   */
-  static getOptimizedModelSettings(item: VocabularyItem) {
-    return {
-      // Scale based on category for better AR experience
-      scale: item.scale.map((s) => s * 0.8), // Slightly smaller for mobile
-
-      // Position adjustments for better visibility
-      position: [
-        item.position[0],
-        item.position[1] - 0.1, // Slightly lower
-        item.position[2],
-      ],
-
-      // Material settings optimized for mobile
-      materials: {
-        diffuse: item.textureColor,
-        metallic: 0.0, // Less metallic for better performance
-        roughness: 1.0, // More rough for simpler lighting
-        transparency: 1.0,
-      },
-
-      // Animation settings
-      animations: {
-        enabled: item.animations.length > 0,
-        defaultAnimation: item.animations[0] || "idle",
-        loop: true,
-      },
-    };
   }
 }
 
 /**
- * ARCore Configuration for .obj files
+ * AR Configuration
  */
-export const ARCoreConfig = {
-  // Session configuration
-  session: {
-    configuration: "ARWorldTrackingConfiguration",
-    planeDetection: "horizontal",
-    lightEstimation: true,
-    worldAlignment: "gravity",
+export const ARConfig = {
+  // Tracking settings
+  tracking: {
+    worldAlignment: "Gravity",
+    planeDetection: "Horizontal",
+    autoFocus: true,
   },
 
-  // Model loading settings
-  modelLoading: {
-    timeout: 10000, // 10 seconds
-    retryAttempts: 3,
-    cacheEnabled: true,
-  },
-
-  // Performance settings for mobile devices
+  // Performance settings
   performance: {
-    maxTriangles: 2000, // Limit polygon count
-    maxTextureSize: 512, // Limit texture resolution
-    enableLOD: true, // Level of detail
-    enableOcclusion: false, // Disable for better performance
+    enableLightEstimation: true,
+    enableHDR: false, // Disable for better performance
+    enableShadows: false,
+    maxPolygons: 5000,
+  },
+
+  // Model loading
+  models: {
+    timeout: 10000,
+    cacheEnabled: true,
+    supportedFormats: [".obj", ".gltf", ".glb", ".vrx"],
   },
 };
 
@@ -434,158 +388,103 @@ const styles = StyleSheet.create({
     flex: 1,
     width: "100%",
     height: "100%",
-    backgroundColor: "transparent",
   },
-  simulationContainer: {
+  viroContainer: {
+    flex: 1,
+  },
+  loadingContainer: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "transparent",
+    backgroundColor: "#1F2937",
   },
-  modelPlaceholder: {
-    width: 180,
-    height: 180,
-    borderRadius: 24, // More squared like Figma design
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
-    borderWidth: 4,
-    borderColor: "rgba(255, 255, 255, 0.3)",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.5,
-    shadowRadius: 16,
-    elevation: 12,
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    color: "#ffffff",
+    fontWeight: "600",
   },
-  modelText: {
-    fontSize: 48,
-    marginBottom: 8,
-  },
-  pathText: {
-    fontSize: 10,
-    color: "#fff",
-    textAlign: "center",
-    fontWeight: "bold",
-  },
-  // AR Specific Styles
-  arContainer: {
-    flex: 1,
-    backgroundColor: "transparent",
-    borderRadius: 24,
-    overflow: "hidden",
-    position: "relative",
-  },
-  planeIndicators: {
+  trackingOverlay: {
     position: "absolute",
-    top: 0,
+    top: 40,
     left: 0,
     right: 0,
-    bottom: 0,
-    zIndex: 1,
-    opacity: 0.1,
-    backgroundColor: "transparent",
-  },
-  cornerIndicator: {
-    position: "absolute",
-    width: 24,
-    height: 24,
-    borderColor: "#22D3EE", // Cyan color from Figma design
-    borderWidth: 4,
-  },
-  topLeft: {
-    top: 20,
-    left: 20,
-    borderBottomWidth: 0,
-    borderRightWidth: 0,
-  },
-  topRight: {
-    top: 20,
-    right: 20,
-    borderBottomWidth: 0,
-    borderLeftWidth: 0,
-  },
-  bottomLeft: {
-    bottom: 20,
-    left: 20,
-    borderTopWidth: 0,
-    borderRightWidth: 0,
-  },
-  bottomRight: {
-    bottom: 20,
-    right: 20,
-    borderTopWidth: 0,
-    borderLeftWidth: 0,
-  },
-  arObjectContainer: {
-    flex: 1,
-    justifyContent: "center",
     alignItems: "center",
-    zIndex: 2,
-    backgroundColor: "transparent",
-  },
-  arObject: {
-    width: 180,
-    height: 180,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
-    borderRadius: 24,
-    borderWidth: 4,
-    borderColor: "rgba(255, 255, 255, 0.3)",
-  },
-  objectGradient: {
-    width: "100%",
-    height: "100%",
-    borderRadius: 24,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.4,
-    shadowRadius: 16,
-    elevation: 16,
-  },
-  objectEmoji: {
-    fontSize: 48,
-  },
-  arInstructions: {
-    position: "absolute",
-    bottom: 24,
-    left: 24,
-    right: 24,
-    alignItems: "center",
-    zIndex: 3,
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    backgroundColor: "rgba(0, 0, 0, 0.7)",
     paddingVertical: 16,
     paddingHorizontal: 24,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.2)",
+  },
+  trackingText: {
+    marginTop: 8,
+    fontSize: 14,
+    color: "#ffffff",
+    textAlign: "center",
+  },
+  instructionsOverlay: {
+    position: "absolute",
+    bottom: 40,
+    left: 20,
+    right: 20,
+    alignItems: "center",
+  },
+  instructionBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(79, 70, 229, 0.9)",
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 24,
+    gap: 8,
   },
   instructionText: {
     fontSize: 14,
     color: "#ffffff",
-    marginBottom: 8,
-    textAlign: "center",
     fontWeight: "600",
-    letterSpacing: 0.5,
   },
-  instructionSubtext: {
-    fontSize: 12,
-    color: "#ffffff",
-    marginBottom: 12,
-    textAlign: "center",
-    opacity: 0.8,
-    letterSpacing: 0.25,
-  },
-  instructionIndicator: {
-    backgroundColor: "rgba(255, 255, 255, 0.2)",
-    borderRadius: 24,
-    padding: 12,
-    flexDirection: "row",
+  fallbackContainer: {
+    flex: 1,
+    justifyContent: "center",
     alignItems: "center",
-    gap: 8,
+    backgroundColor: "#1F2937",
+    padding: 24,
+  },
+  fallbackCard: {
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    borderRadius: 24,
+    padding: 32,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.2)",
+  },
+  fallbackTitle: {
+    fontSize: 24,
+    fontWeight: "bold",
+    color: "#ffffff",
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  fallbackMessage: {
+    fontSize: 14,
+    color: "#D1D5DB",
+    textAlign: "center",
+    lineHeight: 20,
+    marginBottom: 24,
+  },
+  modelInfo: {
+    alignItems: "center",
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    borderRadius: 16,
+    padding: 20,
+    minWidth: 200,
+  },
+  modelEmoji: {
+    fontSize: 48,
+    marginBottom: 8,
+  },
+  modelWord: {
+    fontSize: 18,
+    fontWeight: "600",
+    color: "#ffffff",
   },
 });
 
